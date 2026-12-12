@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.8.2"
+var version = "0.9.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -47,7 +47,18 @@ func run() error {
 		"настроить или заменить Authorization Key",
 	)
 
+	showVersion := flag.Bool(
+		"version",
+		false,
+		"показать версию приложения",
+	)
+
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("GIGA Portable v" + version)
+		return nil
+	}
 
 	if *setupKey && *initKey {
 		return fmt.Errorf(

@@ -1,0 +1,12 @@
+* text=auto
+
+*.go text eol=lf
+*.sh text eol=lf
+*.command text eol=lf
+*.cmd text eol=crlf
+*.json text eol=lf
+*.md text eol=lf
+
+*.exe binary
+*.zip binary
+*.enc binary

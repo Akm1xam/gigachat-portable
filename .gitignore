@@ -25,3 +25,6 @@ Thumbs.db
 /history/
 /logs/
 *.log
+/gigachat-darwin-*
+
+/exports/
