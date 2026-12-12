@@ -39,6 +39,18 @@ func (s *chatState) handleInput(
 	command := strings.ToLower(fields[0])
 
 	switch command {
+	case "/save", "/load", "/chats",
+		"/delete", "/export", "/file":
+
+		argument := strings.TrimSpace(
+			input[len(fields[0]):],
+		)
+
+		return s.handleStorage(command, argument)
+
+	case "/history":
+		s.printHistory()
+
 	case "/exit", "/quit":
 		return "", true, nil
 
@@ -189,11 +201,37 @@ func (s *chatState) loadModels() ([]string, error) {
 	return s.session.ListModels(ctx)
 }
 
+func (s *chatState) printHistory() {
+	fmt.Println()
+
+	if len(s.history) == 0 {
+		fmt.Println("Текущий диалог пуст.")
+		fmt.Println()
+		return
+	}
+
+	for index, message := range s.history {
+		role := "Вы"
+
+		if message.Role == "assistant" {
+			role = "GigaChat"
+		}
+
+		fmt.Printf("[%d] %s:\n", index+1, role)
+
+		terminal.PrintAnswer(
+			message.Content,
+			s.cfg.Theme,
+		)
+	}
+}
+
 func (s *chatState) printSettings() {
 	fmt.Println()
 	fmt.Printf("Модель: %q\n", s.cfg.Model)
 	fmt.Println("Температура:", s.cfg.Temperature)
 	fmt.Println("Режим авторизации:", s.cfg.AuthMode)
+	fmt.Println("Хранение истории:", s.cfg.HistoryMode)
 	fmt.Println("Тема:", s.cfg.Theme)
 	fmt.Println("Режим вывода:", s.cfg.OutputMode)
 	fmt.Println("Время ответа:", s.cfg.ShowResponseTimeEnabled())
@@ -228,6 +266,13 @@ func printHelp() {
 	fmt.Println("/models    — доступные модели")
 	fmt.Println("/model ID  — выбрать модель")
 	fmt.Println("/mode MODE — live или markdown")
+	fmt.Println("/save NAME    — сохранить диалог")
+	fmt.Println("/load NAME    — загрузить диалог")
+	fmt.Println("/chats        — список диалогов")
+	fmt.Println("/delete NAME  — удалить диалог")
+	fmt.Println("/export NAME FORMAT — экспорт md или txt")
+	fmt.Println("/file PATH    — анализ файла")
+	fmt.Println("/history      — текущий диалог")
 	fmt.Println("/multi     — многострочный ввод")
 	fmt.Println("/settings  — настройки")
 	fmt.Println("/status    — состояние сессии")

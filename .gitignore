@@ -10,6 +10,7 @@ credentials.enc.*
 /dist/
 /bin/
 *.exe
+/gigachat
 /gigachat-portable
 
 # Служебные файлы

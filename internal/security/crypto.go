@@ -40,14 +40,16 @@ func deriveKey(password, salt []byte) []byte {
 	)
 }
 
-func encrypt(
+func encryptData(
 	plaintext []byte,
 	password []byte,
+	maxSize int,
+	aad string,
 ) (encryptedData, error) {
 
-	if len(plaintext) == 0 || len(plaintext) > maxKeySize {
+	if len(plaintext) == 0 || len(plaintext) > maxSize {
 		return encryptedData{}, fmt.Errorf(
-			"недопустимая длина ключа авторизации",
+			"недопустимый размер шифруемых данных",
 		)
 	}
 
@@ -83,7 +85,7 @@ func encrypt(
 		nil,
 		nonce,
 		plaintext,
-		[]byte(associatedData),
+		[]byte(aad),
 	)
 
 	return encryptedData{
@@ -94,9 +96,11 @@ func encrypt(
 	}, nil
 }
 
-func decrypt(
+func decryptData(
 	data encryptedData,
 	password []byte,
+	maxSize int,
+	aad string,
 ) ([]byte, error) {
 
 	if data.Version != formatVersion {
@@ -134,7 +138,7 @@ func decrypt(
 	}
 
 	if len(data.Ciphertext) < gcm.Overhead() ||
-		len(data.Ciphertext) > maxKeySize+gcm.Overhead() {
+		len(data.Ciphertext) > maxSize+gcm.Overhead() {
 		return nil, fmt.Errorf(
 			"некорректный размер зашифрованных данных",
 		)
@@ -144,7 +148,7 @@ func decrypt(
 		nil,
 		data.Nonce,
 		data.Ciphertext,
-		[]byte(associatedData),
+		[]byte(aad),
 	)
 
 	if err != nil {
@@ -154,4 +158,28 @@ func decrypt(
 	}
 
 	return plaintext, nil
+}
+
+func encrypt(
+	plaintext []byte,
+	password []byte,
+) (encryptedData, error) {
+	return encryptData(
+		plaintext,
+		password,
+		maxKeySize,
+		associatedData,
+	)
+}
+
+func decrypt(
+	data encryptedData,
+	password []byte,
+) ([]byte, error) {
+	return decryptData(
+		data,
+		password,
+		maxKeySize,
+		associatedData,
+	)
 }

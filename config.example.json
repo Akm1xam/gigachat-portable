@@ -9,5 +9,6 @@
     "max_history_turns": 20,
     "theme": "dark",
     "output_mode": "markdown",
-    "show_response_time": true
+    "show_response_time": true,
+    "history_mode": "off"
 }

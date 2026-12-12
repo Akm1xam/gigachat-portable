@@ -19,6 +19,8 @@ type Config struct {
 	MaxHistoryTurns       int     `json:"max_history_turns"`
 	Theme                 string  `json:"theme"`
 	OutputMode            string  `json:"output_mode"`
+	HistoryMode           string  `json:"history_mode"`
+	ConfigPath            string  `json:"-"`
 	ShowResponseTime      *bool   `json:"show_response_time"`
 	CredentialsPath       string  `json:"-"`
 }
@@ -60,6 +62,7 @@ func Load(path string) (Config, error) {
 		MaxHistoryTurns:       20,
 		Theme:                 "dark",
 		OutputMode:            "markdown",
+		HistoryMode:           "off",
 	}
 
 	if err := json.Unmarshal(data, &cfg); err != nil {
@@ -138,6 +141,22 @@ func Load(path string) (Config, error) {
 			"output_mode должен быть live или markdown",
 		)
 	}
+
+	switch cfg.HistoryMode {
+	case "off", "plain", "encrypted":
+	default:
+		return Config{}, fmt.Errorf(
+			"history_mode должен быть off, plain или encrypted",
+		)
+	}
+
+	absolutePath, err := filepath.Abs(path)
+
+	if err != nil {
+		return Config{}, err
+	}
+
+	cfg.ConfigPath = absolutePath
 
 	return cfg, nil
 }

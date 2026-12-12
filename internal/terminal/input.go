@@ -21,6 +21,13 @@ var commands = []string{
 	"/models",
 	"/model",
 	"/mode",
+	"/save",
+	"/load",
+	"/chats",
+	"/delete",
+	"/export",
+	"/file",
+	"/history",
 	"/multi",
 	"/about",
 }
