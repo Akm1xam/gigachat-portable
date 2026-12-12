@@ -1,10 +1,11 @@
 package main
 
 import (
-	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
@@ -13,9 +14,11 @@ import (
 	"gigachat-portable/internal/config"
 	"gigachat-portable/internal/gigachat"
 	"gigachat-portable/internal/terminal"
+
+	"golang.org/x/term"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -28,16 +31,10 @@ func run() error {
 	configPath := flag.String(
 		"config",
 		"",
-		"путь к файлу конфигурации",
+		"путь к конфигурации",
 	)
 
 	flag.Parse()
-
-	fmt.Println("==============================")
-	fmt.Println("       GIGA PORTABLE")
-	fmt.Println("       Version " + version)
-	fmt.Println("==============================")
-	fmt.Println()
 
 	cfg, err := config.Load(*configPath)
 
@@ -45,204 +42,225 @@ func run() error {
 		return err
 	}
 
+	ansi, restore := terminal.EnableConsole()
+
+	defer restore()
+
+	colored := terminal.ColorEnabled(
+		ansi, cfg.Theme,
+	)
+
+	terminal.PrintBanner(version, colored)
+
 	fmt.Println("[OK] Конфигурация загружена")
 	fmt.Println("[...] Подключение к GigaChat")
 
 	session, err := gigachat.NewSession(
 		cfg.AuthorizationKey,
 		cfg.Scope,
-		time.Duration(cfg.RequestTimeoutSeconds)*time.Second,
+		time.Duration(
+			cfg.RequestTimeoutSeconds,
+		)*time.Second,
 	)
 
 	if err != nil {
 		return err
 	}
 
-	fmt.Println("[OK] Подключение установлено")
-	fmt.Println("Модель:", cfg.Model)
-	fmt.Println()
-	fmt.Println("/help — команды")
-	fmt.Println("/new  — новый диалог")
-	fmt.Println("/exit — выход")
-	fmt.Println()
+	state := &chatState{
+		cfg:     cfg,
+		session: session,
+		input:   terminal.NewInput(ansi),
+		ansi:    ansi,
+	}
 
-	history := make([]gigachat.Message, 0)
-
-	scanner := bufio.NewScanner(os.Stdin)
-
-	scanner.Buffer(
-		make([]byte, 4096),
-		1024*1024,
+	fmt.Println(
+		terminal.Paint(
+			"[OK] Подключение установлено",
+			terminal.Green,
+			colored,
+		),
 	)
 
+	fmt.Printf("Модель: %q\n", cfg.Model)
+	fmt.Println("Введи /help для списка команд.")
+	fmt.Println()
+
 	for {
-		fmt.Print("Вы > ")
-
-		if !scanner.Scan() {
-			break
-		}
-
-		input := strings.TrimSpace(scanner.Text())
-
-		if input == "" {
-			continue
-		}
-
-		switch strings.ToLower(input) {
-		case "/exit", "/quit":
-			fmt.Println("До встречи!")
-			return nil
-
-		case "/new":
-			history = make([]gigachat.Message, 0)
-			fmt.Println("[OK] Начат новый диалог")
-			continue
-
-		case "/help":
-			printHelp()
-			continue
-
-		case "/status":
-			fmt.Println("Модель:", cfg.Model)
-			fmt.Println("Температура:", cfg.Temperature)
-			fmt.Println("Сообщений в памяти:", len(history))
-			fmt.Println("Тема:", cfg.Theme)
-			continue
-		}
-
-		if strings.HasPrefix(input, "/") {
-			fmt.Println("Неизвестная команда. Введи /help.")
-			continue
-		}
-
-		userMessage := gigachat.Message{
-			Role:    "user",
-			Content: input,
-		}
-
-		messages := make(
-			[]gigachat.Message,
-			0,
-			len(history)+2,
+		prompt := terminal.Paint(
+			"Вы > ",
+			terminal.Cyan,
+			colored,
 		)
 
-		if cfg.SystemPrompt != "" {
-			messages = append(messages, gigachat.Message{
-				Role:    "system",
-				Content: cfg.SystemPrompt,
-			})
-		}
+		line, err := state.input.ReadLine(prompt)
 
-		messages = append(messages, history...)
-		messages = append(messages, userMessage)
-
-		fmt.Println()
-
-		if cfg.OutputMode == "live" {
-			fmt.Println("GigaChat >")
+		if errors.Is(err, io.EOF) {
 			fmt.Println()
-		} else {
-			fmt.Print("Генерация ответа")
+			return nil
 		}
 
-		started := time.Now()
-
-		ctx, stop := signal.NotifyContext(
-			context.Background(),
-			os.Interrupt,
-		)
-
-		chunks := 0
-
-		onChunk := func(text string) {
-			chunks++
-
-			if cfg.OutputMode == "live" {
-				terminal.PrintChunk(text)
-			} else if chunks == 1 || chunks%20 == 0 {
-				fmt.Print(".")
-			}
+		if err != nil &&
+			!errors.Is(err, term.ErrPasteIndicator) {
+			return err
 		}
 
-		answer, err := session.AskStream(
-			ctx,
-			cfg.Model,
-			cfg.Temperature,
-			messages,
-			onChunk,
-		)
+		question, exit, err :=
+			state.handleInput(line)
 
-		cancelled := ctx.Err() == context.Canceled
-
-		stop()
-
-		fmt.Println()
+		if errors.Is(err, io.EOF) {
+			fmt.Println()
+			return nil
+		}
 
 		if err != nil {
-			if cfg.OutputMode == "markdown" &&
-				answer != "" {
-				terminal.PrintAnswer(answer, cfg.Theme)
-			}
-
-			if cancelled {
-				fmt.Println("[!] Генерация отменена")
-			} else {
-				fmt.Fprintln(os.Stderr, "[ERROR]", err)
-			}
-
-			fmt.Println(
-				"Незавершённый ответ не добавлен в историю.",
-			)
-
-			fmt.Println()
+			fmt.Fprintln(os.Stderr, "[ERROR]", err)
 			continue
 		}
 
-		elapsed := time.Since(started)
-
-		history = append(
-			history,
-			userMessage,
-			gigachat.Message{
-				Role:    "assistant",
-				Content: answer,
-			},
-		)
-
-		maxMessages := cfg.MaxHistoryTurns * 2
-
-		if len(history) > maxMessages {
-			history = history[len(history)-maxMessages:]
+		if exit {
+			fmt.Println("До встречи!")
+			return nil
 		}
 
-		if cfg.OutputMode == "markdown" {
-			fmt.Println()
-			fmt.Println("GigaChat >")
-			fmt.Println()
-
-			terminal.PrintAnswer(answer, cfg.Theme)
+		if strings.TrimSpace(question) == "" {
+			continue
 		}
 
-		fmt.Printf(
-			"\nВремя ответа: %.2f сек.\n\n",
-			elapsed.Seconds(),
-		)
+		state.generate(question)
 	}
-
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("ошибка ввода: %w", err)
-	}
-
-	return nil
 }
 
-func printHelp() {
+func (s *chatState) generate(question string) {
+	userMessage := gigachat.Message{
+		Role:    "user",
+		Content: question,
+	}
+
+	messages := make(
+		[]gigachat.Message,
+		0,
+		len(s.history)+2,
+	)
+
+	if s.cfg.SystemPrompt != "" {
+		messages = append(
+			messages,
+			gigachat.Message{
+				Role:    "system",
+				Content: s.cfg.SystemPrompt,
+			},
+		)
+	}
+
+	messages = append(messages, s.history...)
+	messages = append(messages, userMessage)
+
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+	)
+
+	defer stop()
+
+	started := time.Now()
+
+	colored := terminal.ColorEnabled(
+		s.ansi, s.cfg.Theme,
+	)
+
+	theme := s.cfg.Theme
+
+	if !colored {
+		theme = "ascii"
+	}
+
+	live := s.cfg.OutputMode == "live"
+
 	fmt.Println()
-	fmt.Println("Доступные команды:")
-	fmt.Println("  /help   — показать справку")
-	fmt.Println("  /new    — очистить память диалога")
-	fmt.Println("  /status — состояние текущей сессии")
-	fmt.Println("  /exit   — завершить работу")
-	fmt.Println("  /quit   — завершить работу")
-	fmt.Println()
+
+	stopSpinner := func() {}
+
+	if live {
+		fmt.Println(
+			terminal.Paint(
+				"GigaChat >",
+				terminal.Green,
+				colored,
+			),
+		)
+		fmt.Println()
+	} else {
+		stopSpinner = terminal.StartSpinner(s.ansi)
+	}
+
+	onChunk := func(text string) {
+		if live {
+			terminal.PrintChunk(text)
+		}
+	}
+
+	answer, err := s.session.AskStream(
+		ctx,
+		s.cfg.Model,
+		s.cfg.Temperature,
+		messages,
+		onChunk,
+	)
+
+	stopSpinner()
+
+	cancelled := errors.Is(
+		ctx.Err(),
+		context.Canceled,
+	)
+
+	if err != nil {
+		fmt.Println()
+
+		if !live && answer != "" {
+			terminal.PrintAnswer(answer, theme)
+		}
+
+		if cancelled {
+			fmt.Println("[!] Генерация отменена")
+		} else {
+			fmt.Fprintln(os.Stderr, "[ERROR]", err)
+		}
+
+		fmt.Println()
+		return
+	}
+
+	s.history = append(
+		s.history,
+		userMessage,
+		gigachat.Message{
+			Role:    "assistant",
+			Content: answer,
+		},
+	)
+
+	maxMessages := s.cfg.MaxHistoryTurns * 2
+
+	if len(s.history) > maxMessages {
+		s.history = s.history[len(s.history)-maxMessages:]
+	}
+
+	if !live {
+		fmt.Println(
+			terminal.Paint(
+				"GigaChat >",
+				terminal.Green,
+				colored,
+			),
+		)
+
+		terminal.PrintAnswer(answer, theme)
+	}
+
+	fmt.Printf(
+		"\nВремя ответа: %.2f сек.\n\n",
+		time.Since(started).Seconds(),
+	)
 }
