@@ -10,5 +10,9 @@
     "theme": "dark",
     "output_mode": "markdown",
     "show_response_time": true,
-    "history_mode": "off"
+    "history_mode": "off",
+    "max_tokens": 2048,
+    "context_budget_tokens": 16000,
+    "show_token_usage": true,
+    "token_count_mode": "api"
 }

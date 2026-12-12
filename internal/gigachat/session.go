@@ -82,12 +82,15 @@ func (s *Session) AskStream(
 	ctx context.Context,
 	model string,
 	temperature float64,
+	maxTokens int,
 	messages []Message,
 	onChunk func(string),
-) (string, error) {
+) (string, StreamMeta, error) {
+
+	var meta StreamMeta
 
 	if err := s.authorize(ctx); err != nil {
-		return "", err
+		return "", meta, err
 	}
 
 	answer, err := streamMessage(
@@ -96,8 +99,10 @@ func (s *Session) AskStream(
 		s.token.AccessToken,
 		model,
 		temperature,
+		maxTokens,
 		messages,
 		onChunk,
+		&meta,
 	)
 
 	var apiErr *APIError
@@ -109,19 +114,23 @@ func (s *Session) AskStream(
 		s.refreshAt = time.Time{}
 
 		if err := s.authorize(ctx); err != nil {
-			return "", err
+			return "", meta, err
 		}
 
-		return streamMessage(
+		meta = StreamMeta{}
+
+		answer, err = streamMessage(
 			ctx,
 			s.client,
 			s.token.AccessToken,
 			model,
 			temperature,
+			maxTokens,
 			messages,
 			onChunk,
+			&meta,
 		)
 	}
 
-	return answer, err
+	return answer, meta, err
 }

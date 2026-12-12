@@ -20,6 +20,10 @@ type Config struct {
 	Theme                 string  `json:"theme"`
 	OutputMode            string  `json:"output_mode"`
 	HistoryMode           string  `json:"history_mode"`
+	MaxTokens             int     `json:"max_tokens"`
+	ContextBudgetTokens   int     `json:"context_budget_tokens"`
+	ShowTokenUsage        bool    `json:"show_token_usage"`
+	TokenCountMode        string  `json:"token_count_mode"`
 	ConfigPath            string  `json:"-"`
 	ShowResponseTime      *bool   `json:"show_response_time"`
 	CredentialsPath       string  `json:"-"`
@@ -63,6 +67,10 @@ func Load(path string) (Config, error) {
 		Theme:                 "dark",
 		OutputMode:            "markdown",
 		HistoryMode:           "off",
+		MaxTokens:             2048,
+		ContextBudgetTokens:   16000,
+		ShowTokenUsage:        true,
+		TokenCountMode:        "api",
 	}
 
 	if err := json.Unmarshal(data, &cfg); err != nil {
@@ -147,6 +155,34 @@ func Load(path string) (Config, error) {
 	default:
 		return Config{}, fmt.Errorf(
 			"history_mode должен быть off, plain или encrypted",
+		)
+	}
+
+	if cfg.MaxTokens < 1 || cfg.MaxTokens > 16384 {
+		return Config{}, fmt.Errorf(
+			"max_tokens должен быть от 1 до 16384",
+		)
+	}
+
+	if cfg.ContextBudgetTokens < 1024 ||
+		cfg.ContextBudgetTokens > 128000 {
+
+		return Config{}, fmt.Errorf(
+			"context_budget_tokens должен быть от 1024 до 128000",
+		)
+	}
+
+	if cfg.MaxTokens+256 >= cfg.ContextBudgetTokens {
+		return Config{}, fmt.Errorf(
+			"необходимо оставить место для входного контекста",
+		)
+	}
+
+	switch cfg.TokenCountMode {
+	case "api", "local":
+	default:
+		return Config{}, fmt.Errorf(
+			"token_count_mode должен быть api или local",
 		)
 	}
 

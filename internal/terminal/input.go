@@ -28,6 +28,11 @@ var commands = []string{
 	"/export",
 	"/file",
 	"/history",
+	"/usage",
+	"/context",
+	"/usage-reset",
+	"/compact",
+	"/budget",
 	"/multi",
 	"/about",
 }

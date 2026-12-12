@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 
 	"gigachat-portable/internal/config"
@@ -18,6 +19,7 @@ type chatState struct {
 	input   *terminal.Input
 	history []gigachat.Message
 	ansi    bool
+	usage   SessionUsage
 }
 
 func (s *chatState) handleInput(
@@ -50,6 +52,58 @@ func (s *chatState) handleInput(
 
 	case "/history":
 		s.printHistory()
+
+	case "/usage":
+		s.printUsage()
+
+	case "/context":
+		return "", false, s.printContext()
+
+	case "/usage-reset":
+		s.usage = SessionUsage{}
+
+		fmt.Println(
+			"[OK] Локальная статистика сброшена",
+		)
+
+	case "/compact":
+		return "", false, s.compact()
+
+	case "/budget":
+		if len(fields) != 2 {
+			fmt.Println(
+				"Использование: /budget TOKENS",
+			)
+
+			return "", false, nil
+		}
+
+		value, err := strconv.Atoi(fields[1])
+
+		if err != nil || value < 1024 ||
+			value > 128000 {
+
+			fmt.Println(
+				"Бюджет должен быть от 1024 до 128000",
+			)
+
+			return "", false, nil
+		}
+
+		if s.cfg.MaxTokens+256 >= value {
+			fmt.Println(
+				"Бюджет слишком мал для резерва ответа",
+			)
+
+			return "", false, nil
+		}
+
+		s.cfg.ContextBudgetTokens = value
+
+		fmt.Printf(
+			"[OK] Бюджет контекста: %d\n",
+			value,
+		)
 
 	case "/exit", "/quit":
 		return "", true, nil
@@ -232,6 +286,9 @@ func (s *chatState) printSettings() {
 	fmt.Println("Температура:", s.cfg.Temperature)
 	fmt.Println("Режим авторизации:", s.cfg.AuthMode)
 	fmt.Println("Хранение истории:", s.cfg.HistoryMode)
+	fmt.Println("Максимум токенов ответа:", s.cfg.MaxTokens)
+	fmt.Println("Бюджет контекста:", s.cfg.ContextBudgetTokens)
+	fmt.Println("Метод подсчёта:", s.cfg.TokenCountMode)
 	fmt.Println("Тема:", s.cfg.Theme)
 	fmt.Println("Режим вывода:", s.cfg.OutputMode)
 	fmt.Println("Время ответа:", s.cfg.ShowResponseTimeEnabled())
@@ -273,6 +330,11 @@ func printHelp() {
 	fmt.Println("/export NAME FORMAT — экспорт md или txt")
 	fmt.Println("/file PATH    — анализ файла")
 	fmt.Println("/history      — текущий диалог")
+	fmt.Println("/usage        — расход токенов")
+	fmt.Println("/context      — размер контекста")
+	fmt.Println("/usage-reset  — сброс статистики")
+	fmt.Println("/compact      — сжать историю диалога")
+	fmt.Println("/budget N     — бюджет контекста")
 	fmt.Println("/multi     — многострочный ввод")
 	fmt.Println("/settings  — настройки")
 	fmt.Println("/status    — состояние сессии")

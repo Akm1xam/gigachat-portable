@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.7.0"
+const version = "0.8.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -212,6 +212,41 @@ func (s *chatState) generate(question string) {
 
 	defer stop()
 
+	if s.cfg.TokenCountMode == "api" {
+		fmt.Println("Оценка контекста...")
+	}
+
+	messages, removed, estimated, err :=
+		s.fitMessages(
+			ctx,
+			messages,
+			s.cfg.MaxTokens,
+		)
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "[ERROR]", err)
+
+		fmt.Println(
+			"Попробуйте сократить вопрос или изменить бюджет контекста.",
+		)
+
+		return
+	}
+
+	if removed > 0 {
+		fmt.Printf(
+			"[!] Из запроса исключено старых пар: %d\n",
+			removed,
+		)
+	}
+
+	if s.cfg.ShowTokenUsage {
+		fmt.Printf(
+			"Входной контекст: ~%d токенов\n",
+			estimated,
+		)
+	}
+
 	started := time.Now()
 
 	colored := terminal.ColorEnabled(
@@ -249,15 +284,18 @@ func (s *chatState) generate(question string) {
 		}
 	}
 
-	answer, err := s.session.AskStream(
+	answer, meta, err := s.session.AskStream(
 		ctx,
 		s.cfg.Model,
 		s.cfg.Temperature,
+		s.cfg.MaxTokens,
 		messages,
 		onChunk,
 	)
 
 	stopSpinner()
+
+	s.recordUsage(meta, err)
 
 	cancelled := errors.Is(
 		ctx.Err(),
@@ -307,6 +345,15 @@ func (s *chatState) generate(question string) {
 
 		terminal.PrintAnswer(answer, theme)
 	}
+
+	if meta.FinishReason == "length" {
+		fmt.Println()
+		fmt.Println(
+			"[!] Ответ ограничен параметром max_tokens.",
+		)
+	}
+
+	s.printLastUsage(meta)
 
 	if s.cfg.ShowResponseTimeEnabled() {
 		fmt.Printf(

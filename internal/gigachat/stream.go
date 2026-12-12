@@ -11,21 +11,36 @@ import (
 	"strings"
 )
 
+type Usage struct {
+	PromptTokens          int64 `json:"prompt_tokens"`
+	CompletionTokens      int64 `json:"completion_tokens"`
+	PrecachedPromptTokens int64 `json:"precached_prompt_tokens"`
+	TotalTokens           int64 `json:"total_tokens"`
+}
+
+type StreamMeta struct {
+	Usage        *Usage
+	FinishReason string
+}
+
 type StreamChunk struct {
 	Choices []struct {
-		Index int `json:"index"`
-		Delta struct {
+		Index        int    `json:"index"`
+		FinishReason string `json:"finish_reason"`
+		Delta        struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"delta"`
 	} `json:"choices"`
 
 	Error json.RawMessage `json:"error"`
+	Usage *Usage          `json:"usage"`
 }
 
-func readStream(
+func readStreamWithMeta(
 	r io.Reader,
 	onChunk func(string),
+	meta *StreamMeta,
 ) (string, error) {
 
 	scanner := bufio.NewScanner(r)
@@ -66,6 +81,18 @@ func readStream(
 			return false, fmt.Errorf(
 				"сервер прислал событие ошибки",
 			)
+		}
+
+		if chunk.Usage != nil {
+			meta.Usage = chunk.Usage
+		}
+
+		for _, choice := range chunk.Choices {
+			if choice.Index == 0 &&
+				choice.FinishReason != "" {
+
+				meta.FinishReason = choice.FinishReason
+			}
 		}
 
 		for _, choice := range chunk.Choices {
@@ -132,8 +159,10 @@ func streamMessage(
 	accessToken string,
 	model string,
 	temperature float64,
+	maxTokens int,
 	messages []Message,
 	onChunk func(string),
+	meta *StreamMeta,
 ) (string, error) {
 
 	requestData := ChatRequest{
@@ -141,6 +170,7 @@ func streamMessage(
 		Messages:    messages,
 		Stream:      true,
 		Temperature: temperature,
+		MaxTokens:   maxTokens,
 	}
 
 	jsonData, err := json.Marshal(requestData)
@@ -202,9 +232,10 @@ func streamMessage(
 		}
 	}
 
-	answer, err := readStream(
+	answer, err := readStreamWithMeta(
 		resp.Body,
 		onChunk,
+		meta,
 	)
 
 	if err != nil {
@@ -218,4 +249,16 @@ func streamMessage(
 	}
 
 	return answer, nil
+}
+
+func readStream(
+	r io.Reader,
+	onChunk func(string),
+) (string, error) {
+
+	return readStreamWithMeta(
+		r,
+		onChunk,
+		&StreamMeta{},
+	)
 }
