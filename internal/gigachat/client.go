@@ -1,4 +1,4 @@
-package main
+package gigachat
 
 import (
 	"crypto/tls"
@@ -10,16 +10,16 @@ import (
 )
 
 //go:embed certificates/root-ca.pem
-var rootCerificate []byte
+var rootCertificate []byte
 
-func newHTTPClient() (*http.Client, error) {
+func newHTTPClient(timeout time.Duration) (*http.Client, error) {
 	certPool, err := x509.SystemCertPool()
 
 	if err != nil || certPool == nil {
 		certPool = x509.NewCertPool()
 	}
 
-	if !certPool.AppendCertsFromPEM(rootCerificate) {
+if !certPool.AppendCertsFromPEM(rootCertificate) {
 		return nil, fmt.Errorf("Не удалось загрузить сертификат")
 	}
 
@@ -32,7 +32,7 @@ func newHTTPClient() (*http.Client, error) {
 
 	client := &http.Client{
 		Transport: transport,
-		Timeout:   30 * time.Second,
+		Timeout:   timeout,
 		CheckRedirect: func(
 			req *http.Request,
 			via []*http.Request,

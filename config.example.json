@@ -1,0 +1,10 @@
+{
+    "authorization_key": "",
+    "scope": "GIGACHAT_API_PERS",
+    "model": "GigaChat-3-Ultra",
+    "temperature": 0.5,
+    "system_prompt": "Ты полезный ИИ-ассистент. Отвечай структурированно, ясно и по существу. Используй Markdown для оформления ответов.",
+    "request_timeout_seconds": 120,
+    "max_history_turns": 20,
+    "theme": "dark"
+}

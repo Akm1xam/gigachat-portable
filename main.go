@@ -2,84 +2,198 @@ package main
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
-	"golang.org/x/term"
+	"gigachat-portable/internal/config"
+	"gigachat-portable/internal/gigachat"
+	"gigachat-portable/internal/terminal"
 )
 
+const version = "0.3.0"
+
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "[ERROR]", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	configPath := flag.String(
+		"config",
+		"",
+		"путь к файлу конфигурации",
+	)
+
+	flag.Parse()
+
 	fmt.Println("==============================")
-	fmt.Println("   GigaChat Portable v0.1.0  ")
+	fmt.Println("       GIGA PORTABLE")
+	fmt.Println("       Version " + version)
 	fmt.Println("==============================")
 	fmt.Println()
 
-	fmt.Print("Введите ключ авторизации: ")
+	cfg, err := config.Load(*configPath)
 
-	keyBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
-
-	fmt.Println()
 	if err != nil {
-		fmt.Println("Ошибка при вводе ключа:", err)
-		return
+		return err
 	}
 
-	authKey := strings.TrimSpace(string(keyBytes))
+	fmt.Println("[OK] Конфигурация загружена")
+	fmt.Println("[...] Подключение к GigaChat")
 
-	if authKey == "" {
-		fmt.Println("Ключ авторизации не может быть пустым.")
-		return
+	session, err := gigachat.NewSession(
+		cfg.AuthorizationKey,
+		cfg.Scope,
+		time.Duration(cfg.RequestTimeoutSeconds)*time.Second,
+	)
+
+	if err != nil {
+		return err
 	}
 
-	client, err := newHTTPClient()
-		if err != nil {
-			fmt.Println("Ошибка при создании HTTP клиента:", err)
-			return
-		}
+	fmt.Println("[OK] Подключение установлено")
+	fmt.Println("Модель:", cfg.Model)
+	fmt.Println()
+	fmt.Println("/help — команды")
+	fmt.Println("/new  — новый диалог")
+	fmt.Println("/exit — выход")
+	fmt.Println()
 
-		fmt.Println("[OK] HTTP-клиент создан")
-		fmt.Println("[...] Подключение к GigaChat API")
+	history := make([]gigachat.Message, 0)
 
-		token, err := getAccessToken(client, authKey)
+	scanner := bufio.NewScanner(os.Stdin)
 
-		if err != nil {
-			fmt.Println("[ERROR]", err)
-			return
-		}
+	scanner.Buffer(
+		make([]byte, 4096),
+		1024*1024,
+	)
 
-		fmt.Println("[OK] Авторизация успешна")
-		fmt.Println("[OK] Access Token получен")
-
-		reader := bufio.NewReader(os.Stdin)
-
+	for {
 		fmt.Print("Вы > ")
 
-		question, err := reader.ReadString('\n')
-
-		if err != nil {
-			fmt.Println("Ошибка ввода:", err)
-			return
+		if !scanner.Scan() {
+			break
 		}
 
-		question = strings.TrimSpace(question)
+		input := strings.TrimSpace(scanner.Text())
 
-		 
-		if question == "" {
-			fmt.Println("Запрос не может быть пустым.")
-			return
+		if input == "" {
+			continue
 		}
+
+		switch strings.ToLower(input) {
+		case "/exit", "/quit":
+			fmt.Println("До встречи!")
+			return nil
+
+		case "/new":
+			history = make([]gigachat.Message, 0)
+			fmt.Println("[OK] Начат новый диалог")
+			continue
+
+		case "/help":
+			printHelp()
+			continue
+
+		case "/status":
+			fmt.Println("Модель:", cfg.Model)
+			fmt.Println("Температура:", cfg.Temperature)
+			fmt.Println("Сообщений в памяти:", len(history))
+			fmt.Println("Тема:", cfg.Theme)
+			continue
+		}
+
+		if strings.HasPrefix(input, "/") {
+			fmt.Println("Неизвестная команда. Введи /help.")
+			continue
+		}
+
+		userMessage := gigachat.Message{
+			Role:    "user",
+			Content: input,
+		}
+
+		messages := make(
+			[]gigachat.Message,
+			0,
+			len(history)+2,
+		)
+
+		if cfg.SystemPrompt != "" {
+			messages = append(messages, gigachat.Message{
+				Role:    "system",
+				Content: cfg.SystemPrompt,
+			})
+		}
+
+		messages = append(messages, history...)
+		messages = append(messages, userMessage)
 
 		fmt.Println()
 		fmt.Println("Генерация ответа...")
 
-		answer, err := sendMessage(client, token.AccessToken, question)
+		started := time.Now()
+
+		answer, err := session.Ask(
+			cfg.Model,
+			cfg.Temperature,
+			messages,
+		)
+
 		if err != nil {
-			fmt.Println("[ERROR]", err)
-			return
+			fmt.Fprintln(os.Stderr, "[ERROR]", err)
+			fmt.Println()
+			continue
+		}
+
+		elapsed := time.Since(started)
+
+		history = append(
+			history,
+			userMessage,
+			gigachat.Message{
+				Role:    "assistant",
+				Content: answer,
+			},
+		)
+
+		maxMessages := cfg.MaxHistoryTurns * 2
+
+		if len(history) > maxMessages {
+			history = history[len(history)-maxMessages:]
 		}
 
 		fmt.Println()
 		fmt.Println("GigaChat >")
-		fmt.Println(answer)
+		fmt.Println()
+
+		terminal.PrintAnswer(answer, cfg.Theme)
+
+		fmt.Printf(
+			"Время ответа: %.2f сек.\n\n",
+			elapsed.Seconds(),
+		)
 	}
+
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("ошибка ввода: %w", err)
+	}
+
+	return nil
+}
+
+func printHelp() {
+	fmt.Println()
+	fmt.Println("Доступные команды:")
+	fmt.Println("  /help   — показать справку")
+	fmt.Println("  /new    — очистить память диалога")
+	fmt.Println("  /status — состояние текущей сессии")
+	fmt.Println("  /exit   — завершить работу")
+	fmt.Println("  /quit   — завершить работу")
+	fmt.Println()
+}

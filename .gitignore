@@ -1,0 +1,21 @@
+# Личные настройки и секреты
+config.json
+.env
+credentials.enc
+
+# Сборки приложения
+/dist/
+/bin/
+*.exe
+/gigachat-portable
+
+# Служебные файлы
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# История и журналы
+/history/
+/logs/
+*.log

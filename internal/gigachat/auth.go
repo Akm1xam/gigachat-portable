@@ -1,4 +1,4 @@
-package main
+package gigachat
 
 import (
 	"encoding/json"
@@ -11,7 +11,6 @@ import (
 )
 
 const oauthURL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-const scope = "GIGACHAT_API_PERS"
 
 type TokenResponse struct {
 	AccessToken string `json:"access_token"`
@@ -21,6 +20,7 @@ type TokenResponse struct {
 func getAccessToken(
 	client *http.Client,
 	authKey string,
+	scope string,
 ) (TokenResponse, error) {
 
 	data := url.Values{}
