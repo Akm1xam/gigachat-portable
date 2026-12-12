@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strings"
@@ -49,9 +50,36 @@ func main() {
 
 		fmt.Println("[OK] Авторизация успешна")
 		fmt.Println("[OK] Access Token получен")
-		fmt.Printf("Длина токена: %d символов\n", len(token.AccessToken))
+
+		reader := bufio.NewReader(os.Stdin)
+
+		fmt.Print("Вы > ")
+
+		question, err := reader.ReadString('\n')
+
+		if err != nil {
+			fmt.Println("Ошибка ввода:", err)
+			return
+		}
+
+		question = strings.TrimSpace(question)
+
+		 
+		if question == "" {
+			fmt.Println("Запрос не может быть пустым.")
+			return
+		}
+
 		fmt.Println()
-		fmt.Println("GigaChat готов к работе!")
+		fmt.Println("Генерация ответа...")
 
+		answer, err := sendMessage(client, token.AccessToken, question)
+		if err != nil {
+			fmt.Println("[ERROR]", err)
+			return
+		}
+
+		fmt.Println()
+		fmt.Println("GigaChat >")
+		fmt.Println(answer)
 	}
-
