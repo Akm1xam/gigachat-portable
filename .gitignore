@@ -2,6 +2,7 @@
 config.json
 .env
 credentials.enc
+.gitignore
 
 # Сборки приложения
 /dist/
@@ -14,6 +15,7 @@ credentials.enc
 Thumbs.db
 .vscode/
 .idea/
+.gigatool
 
 # История и журналы
 /history/
