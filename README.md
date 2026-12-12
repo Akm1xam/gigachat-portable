@@ -189,3 +189,11 @@ graph LR
 **GigaChat Portable** · Go + GigaChat API
 
 </div>
+
+## Author
+
+**Maksim / Akm1xam**
+- GitHub: https://github.com/Akm1xam
+- Telegram: https://t.me/stma19
+
+Developed with Go and GigaChat API.

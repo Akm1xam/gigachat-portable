@@ -75,7 +75,7 @@ func PrintAnswer(answer string, theme string) {
 	}
 
 	renderer, err := glamour.NewTermRenderer(
-		glamour.WithStandardStyle(theme),
+		glamour.WithStyles(markdownStyle(theme)),
 		glamour.WithWordWrap(width),
 	)
 

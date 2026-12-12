@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.8.0"
+const version = "0.8.1"
 
 func main() {
 	if err := run(); err != nil {

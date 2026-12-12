@@ -16,8 +16,18 @@ const logo = `
 `
 
 const (
-	Green = "\033[32m"
-	Cyan  = "\033[36m"
+	AuthorName     = "Maksim / Akm1xam"
+	AuthorGitHub   = "https://github.com/Akm1xam"
+	AuthorTelegram = "@stma19"
+)
+
+const (
+	Green = "\033[38;2;85;232;172m"
+	Cyan  = "\033[38;2;121;184;255m"
+	Gray  = "\033[38;2;139;148;158m"
+	White = "\033[38;2;226;232;239m"
+	Red   = "\033[38;2;255;123;114m"
+
 	Reset = "\033[0m"
 	Bold  = "\033[1m"
 )
@@ -41,10 +51,97 @@ func PrintBanner(version string, colored bool) {
 		Paint(logo, Green+Bold, colored),
 	)
 
-	fmt.Println(" G I G A   P O R T A B L E")
-	fmt.Println(" Terminal AI Client · v" + version)
+	fmt.Println(
+		Paint(
+			" G I G A   P O R T A B L E",
+			Bold,
+			colored,
+		),
+	)
+
+	fmt.Println(
+		Paint(
+			" Terminal AI Client · v"+version,
+			Gray,
+			colored,
+		),
+	)
+
 	fmt.Println()
-	fmt.Println(strings.Repeat("─", 42))
+
+	printAuthorInfo(colored)
+
+	fmt.Println()
+
+	fmt.Println(
+		Paint(
+			strings.Repeat("─", 52),
+			Gray,
+			colored,
+		),
+	)
+
+	fmt.Println()
+}
+
+func printAuthorInfo(colored bool) {
+	fmt.Printf(
+		" %s %s\n",
+		Paint("Developer:", Gray, colored),
+		Paint(AuthorName, Bold, colored),
+	)
+
+	fmt.Printf(
+		" %s %s\n",
+		Paint("GitHub:   ", Gray, colored),
+		Paint(AuthorGitHub, Cyan, colored),
+	)
+
+	fmt.Printf(
+		" %s %s\n",
+		Paint("Telegram: ", Gray, colored),
+		Paint(AuthorTelegram, Cyan, colored),
+	)
+}
+
+func PrintAbout(version string, colored bool) {
+	fmt.Println()
+
+	fmt.Println(
+		Paint(
+			"ABOUT GIGA PORTABLE",
+			Green+Bold,
+			colored,
+		),
+	)
+
+	fmt.Println(
+		Paint(
+			strings.Repeat("─", 52),
+			Gray,
+			colored,
+		),
+	)
+
+	fmt.Println(" Version:    " + version)
+	fmt.Println(" Language:   Go")
+	fmt.Println(" Platforms:  Windows / macOS")
+	fmt.Println(" Type:       Portable AI Client")
+
+	fmt.Println()
+
+	printAuthorInfo(colored)
+
+	fmt.Println()
+
+	fmt.Println(
+		Paint(
+			" Built with Go and GigaChat API.",
+			Gray,
+			colored,
+		),
+	)
+
 	fmt.Println()
 }
 

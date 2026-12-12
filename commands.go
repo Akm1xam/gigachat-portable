@@ -129,10 +129,13 @@ func (s *chatState) handleInput(
 		s.printSettings()
 
 	case "/about":
-		fmt.Println("GIGA Portable v" + version)
-		fmt.Println("Разработчик: Maksim")
-		fmt.Println("Язык программирования: Go")
-		fmt.Println("Платформы: Windows, macOS")
+		terminal.PrintAbout(
+			version,
+			terminal.ColorEnabled(
+				s.ansi,
+				s.cfg.Theme,
+			),
+		)
 
 	case "/multi":
 		text, err := s.input.ReadMultiline()
