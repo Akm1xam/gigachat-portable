@@ -1,0 +1,57 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"golang.org/x/term"
+)
+
+func main() {
+	fmt.Println("==============================")
+	fmt.Println("   GigaChat Portable v0.1.0  ")
+	fmt.Println("==============================")
+	fmt.Println()
+
+	fmt.Print("Введите ключ авторизации: ")
+
+	keyBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
+
+	fmt.Println()
+	if err != nil {
+		fmt.Println("Ошибка при вводе ключа:", err)
+		return
+	}
+
+	authKey := strings.TrimSpace(string(keyBytes))
+
+	if authKey == "" {
+		fmt.Println("Ключ авторизации не может быть пустым.")
+		return
+	}
+
+	client, err := newHTTPClient()
+		if err != nil {
+			fmt.Println("Ошибка при создании HTTP клиента:", err)
+			return
+		}
+
+		fmt.Println("[OK] HTTP-клиент создан")
+		fmt.Println("[...] Подключение к GigaChat API")
+
+		token, err := getAccessToken(client, authKey)
+
+		if err != nil {
+			fmt.Println("[ERROR]", err)
+			return
+		}
+
+		fmt.Println("[OK] Авторизация успешна")
+		fmt.Println("[OK] Access Token получен")
+		fmt.Printf("Длина токена: %d символов\n", len(token.AccessToken))
+		fmt.Println()
+		fmt.Println("GigaChat готов к работе!")
+
+	}
+
