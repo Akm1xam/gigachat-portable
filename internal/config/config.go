@@ -49,7 +49,9 @@ func Load(path string) (Config, error) {
 
 	data, err := os.ReadFile(path)
 
-	if err != nil {
+	if os.IsNotExist(err) {
+		data = []byte("{}")
+	} else if err != nil {
 		return Config{}, fmt.Errorf(
 			"не удалось открыть конфиг %q: %w",
 			path,
@@ -60,8 +62,9 @@ func Load(path string) (Config, error) {
 	cfg := Config{
 		AuthMode:              "plain",
 		Scope:                 "GIGACHAT_API_PERS",
-		Model:                 "GigaChat-3-Ultra",
+		Model:                 "GigaChat-2",
 		Temperature:           0.5,
+		SystemPrompt:          "Ты полезный ИИ-ассистент. Отвечай ясно и структурированно. Используй Markdown.",
 		RequestTimeoutSeconds: 120,
 		MaxHistoryTurns:       20,
 		Theme:                 "dark",
@@ -91,11 +94,7 @@ func Load(path string) (Config, error) {
 
 	switch cfg.AuthMode {
 	case "plain":
-		if cfg.AuthorizationKey == "" {
-			return Config{}, fmt.Errorf(
-				"authorization_key не указан",
-			)
-		}
+		// Пустой ключ допустим при первом запуске.
 
 	case "encrypted", "prompt":
 		if cfg.AuthorizationKey != "" {

@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 )
 
-const version = "0.8.1"
+const version = "0.8.2"
 
 func main() {
 	if err := run(); err != nil {
@@ -41,7 +41,19 @@ func run() error {
 		"создать зашифрованное хранилище ключа",
 	)
 
+	setupKey := flag.Bool(
+		"setup-key",
+		false,
+		"настроить или заменить Authorization Key",
+	)
+
 	flag.Parse()
+
+	if *setupKey && *initKey {
+		return fmt.Errorf(
+			"нельзя одновременно использовать -setup-key и -init-key",
+		)
+	}
 
 	cfg, err := config.Load(*configPath)
 
@@ -59,7 +71,7 @@ func run() error {
 
 	terminal.PrintBanner(version, colored)
 
-	fmt.Println("[OK] Конфигурация загружена")
+	fmt.Println("[OK] Настройки готовы")
 
 	if *initKey {
 		if cfg.AuthMode != "encrypted" {
@@ -80,36 +92,10 @@ func run() error {
 		return nil
 	}
 
-	fmt.Println("Режим авторизации:", cfg.AuthMode)
-
-	if cfg.AuthMode == "plain" {
-		fmt.Println(
-			"[!] Ключ хранится в открытом виде",
-		)
-	}
-
-	authKey, err := security.Resolve(
-		cfg.AuthMode,
-		cfg.AuthorizationKey,
-		cfg.CredentialsPath,
-	)
-
-	if err != nil {
-		return err
-	}
-
-	if cfg.AuthMode == "encrypted" {
-		fmt.Println("[OK] Хранилище разблокировано")
-	}
-
-	fmt.Println("[...] Подключение к GigaChat")
-
-	session, err := gigachat.NewSession(
-		authKey,
-		cfg.Scope,
-		time.Duration(
-			cfg.RequestTimeoutSeconds,
-		)*time.Second,
+	session, err := connect(
+		&cfg,
+		*setupKey,
+		colored,
 	)
 
 	if err != nil {
