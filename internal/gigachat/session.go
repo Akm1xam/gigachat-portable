@@ -1,6 +1,7 @@
 package gigachat
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -33,14 +34,23 @@ func NewSession(
 		scope:   scope,
 	}
 
-	if err := session.authorize(); err != nil {
+	if err := session.authorize(
+		context.Background(),
+	); err != nil {
 		return nil, err
 	}
 
 	return session, nil
 }
 
-func (s *Session) authorize() error {
+func (s *Session) authorize(
+	ctx context.Context,
+) error {
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	if s.token.AccessToken != "" &&
 		time.Now().Before(s.refreshAt) {
 		return nil
@@ -49,13 +59,17 @@ func (s *Session) authorize() error {
 	started := time.Now()
 
 	token, err := getAccessToken(
+		ctx,
 		s.client,
 		s.authKey,
 		s.scope,
 	)
 
 	if err != nil {
-		return fmt.Errorf("ошибка авторизации: %w", err)
+		return fmt.Errorf(
+			"ошибка авторизации: %w",
+			err,
+		)
 	}
 
 	s.token = token
@@ -64,41 +78,48 @@ func (s *Session) authorize() error {
 	return nil
 }
 
-func (s *Session) Ask(
+func (s *Session) AskStream(
+	ctx context.Context,
 	model string,
 	temperature float64,
 	messages []Message,
+	onChunk func(string),
 ) (string, error) {
 
-	if err := s.authorize(); err != nil {
+	if err := s.authorize(ctx); err != nil {
 		return "", err
 	}
 
-	answer, err := sendMessage(
+	answer, err := streamMessage(
+		ctx,
 		s.client,
 		s.token.AccessToken,
 		model,
 		temperature,
 		messages,
+		onChunk,
 	)
 
 	var apiErr *APIError
 
 	if errors.As(err, &apiErr) &&
-		apiErr.StatusCode == http.StatusUnauthorized {
+		apiErr.StatusCode == http.StatusUnauthorized &&
+		ctx.Err() == nil {
 
 		s.refreshAt = time.Time{}
 
-		if err := s.authorize(); err != nil {
+		if err := s.authorize(ctx); err != nil {
 			return "", err
 		}
 
-		return sendMessage(
+		return streamMessage(
+			ctx,
 			s.client,
 			s.token.AccessToken,
 			model,
 			temperature,
 			messages,
+			onChunk,
 		)
 	}
 

@@ -97,3 +97,7 @@ func PrintAnswer(answer string, theme string) {
 		safeOutput(output, allowColor),
 	)
 }
+
+func PrintChunk(text string) {
+	fmt.Print(stripControls(text))
+}

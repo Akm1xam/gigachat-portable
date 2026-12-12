@@ -6,5 +6,6 @@
     "system_prompt": "Ты полезный ИИ-ассистент. Отвечай структурированно, ясно и по существу. Используй Markdown для оформления ответов.",
     "request_timeout_seconds": 120,
     "max_history_turns": 20,
-    "theme": "dark"
+    "theme": "dark",
+    "output_mode": "markdown"
 }

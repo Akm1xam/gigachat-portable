@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
 	"time"
 
@@ -13,7 +15,7 @@ import (
 	"gigachat-portable/internal/terminal"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -135,18 +137,63 @@ func run() error {
 		messages = append(messages, userMessage)
 
 		fmt.Println()
-		fmt.Println("Генерация ответа...")
+
+		if cfg.OutputMode == "live" {
+			fmt.Println("GigaChat >")
+			fmt.Println()
+		} else {
+			fmt.Print("Генерация ответа")
+		}
 
 		started := time.Now()
 
-		answer, err := session.Ask(
+		ctx, stop := signal.NotifyContext(
+			context.Background(),
+			os.Interrupt,
+		)
+
+		chunks := 0
+
+		onChunk := func(text string) {
+			chunks++
+
+			if cfg.OutputMode == "live" {
+				terminal.PrintChunk(text)
+			} else if chunks == 1 || chunks%20 == 0 {
+				fmt.Print(".")
+			}
+		}
+
+		answer, err := session.AskStream(
+			ctx,
 			cfg.Model,
 			cfg.Temperature,
 			messages,
+			onChunk,
 		)
 
+		cancelled := ctx.Err() == context.Canceled
+
+		stop()
+
+		fmt.Println()
+
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "[ERROR]", err)
+			if cfg.OutputMode == "markdown" &&
+				answer != "" {
+				terminal.PrintAnswer(answer, cfg.Theme)
+			}
+
+			if cancelled {
+				fmt.Println("[!] Генерация отменена")
+			} else {
+				fmt.Fprintln(os.Stderr, "[ERROR]", err)
+			}
+
+			fmt.Println(
+				"Незавершённый ответ не добавлен в историю.",
+			)
+
 			fmt.Println()
 			continue
 		}
@@ -168,14 +215,16 @@ func run() error {
 			history = history[len(history)-maxMessages:]
 		}
 
-		fmt.Println()
-		fmt.Println("GigaChat >")
-		fmt.Println()
+		if cfg.OutputMode == "markdown" {
+			fmt.Println()
+			fmt.Println("GigaChat >")
+			fmt.Println()
 
-		terminal.PrintAnswer(answer, cfg.Theme)
+			terminal.PrintAnswer(answer, cfg.Theme)
+		}
 
 		fmt.Printf(
-			"Время ответа: %.2f сек.\n\n",
+			"\nВремя ответа: %.2f сек.\n\n",
 			elapsed.Seconds(),
 		)
 	}

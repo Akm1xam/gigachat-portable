@@ -17,6 +17,7 @@ type Config struct {
 	RequestTimeoutSeconds int     `json:"request_timeout_seconds"`
 	MaxHistoryTurns       int     `json:"max_history_turns"`
 	Theme                 string  `json:"theme"`
+	OutputMode            string  `json:"output_mode"`
 }
 
 func Load(path string) (Config, error) {
@@ -50,6 +51,7 @@ func Load(path string) (Config, error) {
 		RequestTimeoutSeconds: 120,
 		MaxHistoryTurns:       20,
 		Theme:                 "dark",
+		OutputMode:            "markdown",
 	}
 
 	if err := json.Unmarshal(data, &cfg); err != nil {
@@ -98,6 +100,14 @@ func Load(path string) (Config, error) {
 	default:
 		return Config{}, fmt.Errorf(
 			"неизвестная тема оформления",
+		)
+	}
+
+	switch cfg.OutputMode {
+	case "live", "markdown":
+	default:
+		return Config{}, fmt.Errorf(
+			"output_mode должен быть live или markdown",
 		)
 	}
 

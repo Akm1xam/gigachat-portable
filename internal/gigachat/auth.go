@@ -1,6 +1,7 @@
 package gigachat
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -18,6 +19,7 @@ type TokenResponse struct {
 }
 
 func getAccessToken(
+	ctx context.Context,
 	client *http.Client,
 	authKey string,
 	scope string,
@@ -26,7 +28,8 @@ func getAccessToken(
 	data := url.Values{}
 	data.Set("scope", scope)
 
-	req, err := http.NewRequest(
+	req, err := http.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		oauthURL,
 		strings.NewReader(data.Encode()),

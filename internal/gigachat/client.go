@@ -19,7 +19,7 @@ func newHTTPClient(timeout time.Duration) (*http.Client, error) {
 		certPool = x509.NewCertPool()
 	}
 
-if !certPool.AppendCertsFromPEM(rootCertificate) {
+	if !certPool.AppendCertsFromPEM(rootCertificate) {
 		return nil, fmt.Errorf("Не удалось загрузить сертификат")
 	}
 
