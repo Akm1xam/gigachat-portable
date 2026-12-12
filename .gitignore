@@ -1,7 +1,9 @@
 # Личные настройки и секреты
 config.json
 .env
+.env.*
 credentials.enc
+credentials.enc.*
 .gitignore
 
 # Сборки приложения

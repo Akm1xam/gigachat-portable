@@ -9,6 +9,7 @@ import (
 )
 
 type Config struct {
+	AuthMode              string  `json:"auth_mode"`
 	AuthorizationKey      string  `json:"authorization_key"`
 	Scope                 string  `json:"scope"`
 	Model                 string  `json:"model"`
@@ -18,6 +19,12 @@ type Config struct {
 	MaxHistoryTurns       int     `json:"max_history_turns"`
 	Theme                 string  `json:"theme"`
 	OutputMode            string  `json:"output_mode"`
+	ShowResponseTime      *bool   `json:"show_response_time"`
+	CredentialsPath       string  `json:"-"`
+}
+
+func (c Config) ShowResponseTimeEnabled() bool {
+	return c.ShowResponseTime == nil || *c.ShowResponseTime
 }
 
 func Load(path string) (Config, error) {
@@ -45,6 +52,7 @@ func Load(path string) (Config, error) {
 	}
 
 	cfg := Config{
+		AuthMode:              "plain",
 		Scope:                 "GIGACHAT_API_PERS",
 		Model:                 "GigaChat-3-Ultra",
 		Temperature:           0.5,
@@ -65,9 +73,29 @@ func Load(path string) (Config, error) {
 		cfg.AuthorizationKey,
 	)
 
-	if cfg.AuthorizationKey == "" {
+	cfg.CredentialsPath = filepath.Join(
+		filepath.Dir(path),
+		"credentials.enc",
+	)
+
+	switch cfg.AuthMode {
+	case "plain":
+		if cfg.AuthorizationKey == "" {
+			return Config{}, fmt.Errorf(
+				"authorization_key не указан",
+			)
+		}
+
+	case "encrypted", "prompt":
+		if cfg.AuthorizationKey != "" {
+			return Config{}, fmt.Errorf(
+				"удалите открытый ключ из config.json",
+			)
+		}
+
+	default:
 		return Config{}, fmt.Errorf(
-			"authorization_key не указан",
+			"auth_mode должен быть plain, prompt или encrypted",
 		)
 	}
 

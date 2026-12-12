@@ -1,4 +1,5 @@
 {
+    "auth_mode": "encrypted",
     "authorization_key": "",
     "scope": "GIGACHAT_API_PERS",
     "model": "GigaChat-3-Ultra",
@@ -7,5 +8,6 @@
     "request_timeout_seconds": 120,
     "max_history_turns": 20,
     "theme": "dark",
-    "output_mode": "markdown"
+    "output_mode": "markdown",
+    "show_response_time": true
 }

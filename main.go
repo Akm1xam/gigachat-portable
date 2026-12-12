@@ -13,12 +13,13 @@ import (
 
 	"gigachat-portable/internal/config"
 	"gigachat-portable/internal/gigachat"
+	"gigachat-portable/internal/security"
 	"gigachat-portable/internal/terminal"
 
 	"golang.org/x/term"
 )
 
-const version = "0.5.0"
+const version = "0.6.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -32,6 +33,12 @@ func run() error {
 		"config",
 		"",
 		"путь к конфигурации",
+	)
+
+	initKey := flag.Bool(
+		"init-key",
+		false,
+		"создать зашифрованное хранилище ключа",
 	)
 
 	flag.Parse()
@@ -53,10 +60,52 @@ func run() error {
 	terminal.PrintBanner(version, colored)
 
 	fmt.Println("[OK] Конфигурация загружена")
+
+	if *initKey {
+		if cfg.AuthMode != "encrypted" {
+			return fmt.Errorf(
+				"для создания хранилища установите auth_mode: encrypted",
+			)
+		}
+
+		if err := security.Initialize(
+			cfg.CredentialsPath,
+		); err != nil {
+			return err
+		}
+
+		fmt.Println("[OK] Хранилище создано")
+		fmt.Println("Теперь можно запустить приложение")
+
+		return nil
+	}
+
+	fmt.Println("Режим авторизации:", cfg.AuthMode)
+
+	if cfg.AuthMode == "plain" {
+		fmt.Println(
+			"[!] Ключ хранится в открытом виде",
+		)
+	}
+
+	authKey, err := security.Resolve(
+		cfg.AuthMode,
+		cfg.AuthorizationKey,
+		cfg.CredentialsPath,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	if cfg.AuthMode == "encrypted" {
+		fmt.Println("[OK] Хранилище разблокировано")
+	}
+
 	fmt.Println("[...] Подключение к GigaChat")
 
 	session, err := gigachat.NewSession(
-		cfg.AuthorizationKey,
+		authKey,
 		cfg.Scope,
 		time.Duration(
 			cfg.RequestTimeoutSeconds,
@@ -259,8 +308,10 @@ func (s *chatState) generate(question string) {
 		terminal.PrintAnswer(answer, theme)
 	}
 
-	fmt.Printf(
-		"\nВремя ответа: %.2f сек.\n\n",
-		time.Since(started).Seconds(),
-	)
+	if s.cfg.ShowResponseTimeEnabled() {
+		fmt.Printf(
+			"\nВремя ответа: %.2f сек.\n\n",
+			time.Since(started).Seconds(),
+		)
+	}
 }

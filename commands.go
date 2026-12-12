@@ -193,8 +193,10 @@ func (s *chatState) printSettings() {
 	fmt.Println()
 	fmt.Printf("Модель: %q\n", s.cfg.Model)
 	fmt.Println("Температура:", s.cfg.Temperature)
+	fmt.Println("Режим авторизации:", s.cfg.AuthMode)
 	fmt.Println("Тема:", s.cfg.Theme)
 	fmt.Println("Режим вывода:", s.cfg.OutputMode)
+	fmt.Println("Время ответа:", s.cfg.ShowResponseTimeEnabled())
 
 	fmt.Println(
 		"Сообщений в памяти:",
